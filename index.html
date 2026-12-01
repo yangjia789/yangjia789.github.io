@@ -744,8 +744,8 @@ footer.site{background:#0D0D0D;color:#B9B2A4;margin-top:0}
     var h=(location.hash||"#/").replace(/^#\/?/,"").split("/")[0];
     return routes.indexOf(h)>=0?h:"home";
   }
-  function render(){
-    var r=route();
+  function show(r){
+    if(routes.indexOf(r)<0) r="home";
     document.querySelectorAll("[data-view]").forEach(function(v){ v.hidden = v.getAttribute("data-view")!==r; });
     document.querySelectorAll("[data-nav]").forEach(function(a){ a.classList.toggle("on", a.getAttribute("data-nav")===r); });
     document.getElementById("mMenu").classList.remove("open");
@@ -753,7 +753,28 @@ footer.site{background:#0D0D0D;color:#B9B2A4;margin-top:0}
     window.scrollTo(0,0);
     document.title = r==="home" ? "杨佳教你演戏 · Yang Jia Teaches You to Act" : document.querySelector('[data-view="'+r+'"] h1').textContent + " · 杨佳";
   }
+  function render(){ show(route()); }
   window.addEventListener("hashchange",render);
+  window.addEventListener("popstate",render);
+
+  /* 站内导航直接接管点击：不依赖锚点默认跳转与 hashchange，
+     在沙盒/blob 预览环境里默认跳转会被拦截、pushState 会抛错，
+     导致导航“点了没反应”；这里先切换视图，地址更新仅作可选增强。 */
+  document.addEventListener("click",function(e){
+    var a=e.target;
+    while(a && a.tagName!=="A") a=a.parentNode;
+    if(!a || !a.getAttribute) return;
+    var href=a.getAttribute("href")||"";
+    if(href.charAt(0)!=="#") return;
+    var name=href.replace(/^#\/?/,"").split("/")[0];
+    if(name!=="" && routes.indexOf(name)<0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    var target = name==="" ? "#/" : "#/"+name;
+    try{ history.pushState(null,"",target); }
+    catch(err){ try{ location.hash=target; }catch(e2){} }
+    show(name===""?"home":name);
+  });
 
   var burger=document.getElementById("burger"), mMenu=document.getElementById("mMenu");
   burger.addEventListener("click",function(){
